@@ -1,0 +1,37 @@
+-- INDICADOR DE RECONTATO (≤ 7 DIAS)
+WITH dados_ordenados AS (
+  SELECT 
+    i.id_cliente,
+    i.dt_data,
+    i.id_issue,
+    d.ds_hierarquia_a,
+    d.ds_hierarquia_b,
+    LAG(i.dt_data) OVER (
+      PARTITION BY i.id_cliente 
+      ORDER BY i.dt_data
+    ) as data_anterior
+  FROM issues_atendimento i
+  LEFT JOIN de_para_tag_hierarquia d ON i.tag = d.tag
+),
+com_recontato AS (
+  SELECT *,
+    CASE 
+      WHEN DATEDIFF(day, data_anterior, dt_data) <= 7 
+           AND data_anterior IS NOT NULL 
+      THEN 1 
+      ELSE 0 
+    END as eh_recontato
+  FROM dados_ordenados
+)
+SELECT 
+  ds_hierarquia_a,
+  COUNT(*) as total_atendimentos,
+  SUM(eh_recontato) as total_recontatos,
+  ROUND(
+    SUM(eh_recontato) * 100.0 / COUNT(*), 
+    1
+  ) as taxa_recontato_pct
+FROM com_recontato
+WHERE ds_hierarquia_a IS NOT NULL
+GROUP BY ds_hierarquia_a
+ORDER BY taxa_recontato_pct DESC;
